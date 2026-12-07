@@ -1,5 +1,5 @@
 /*******************************************************************************
-* Copyright © 2026 Analog Devices, Inc.
+* Copyright (C) 2024 Analog Devices Inc.
 *******************************************************************************/
 
 #ifndef _IDENTIFIERS_H_
@@ -103,12 +103,11 @@ class cIfDef
 public:
 	cIfDef()
 	{
-		m_nIfDefStackType = IF_DEF_STACK_EMPTY; m_bBlockValid = true; m_bBlockValidEval = true; m_pNext = 0;
+		m_nIfDefStackType = IF_DEF_STACK_EMPTY; m_bBlockValid = true; m_pNext = 0;
 	}
 	~cIfDef() { if (m_pNext) delete m_pNext; m_pNext = 0; }
 	int m_nIfDefStackType;
 	bool m_bBlockValid;
-	bool m_bBlockValidEval;
 	class cIfDef* m_pNext;
 };
 
@@ -120,7 +119,6 @@ public:
 	cIfDefStack() { m_pTopOfStack = 0; }
 	~cIfDefStack() { if (m_pTopOfStack) { delete m_pTopOfStack; m_pTopOfStack = 0; } }
 	bool Push(int, bool);
-	bool Push(int);
 	bool IsBlockValid(void);
 	int GetLastIfDef(void);
 	bool Pop(void);

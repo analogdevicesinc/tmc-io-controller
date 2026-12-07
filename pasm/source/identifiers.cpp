@@ -1,5 +1,5 @@
 /*******************************************************************************
-* Copyright © 2026 Analog Devices, Inc.
+* Copyright (C) 2026 Analog Devices Inc.
 *******************************************************************************/
 
 #include "globals.h"
@@ -327,7 +327,7 @@ bool cDefineList::GetDefine(const cString& sName, cString& sReplacementText)
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-// push next +ifdef, #ifndef or #else on stack
+// push next #ifdef, #ifndef or #else on stack
 // evaluate code block valid / not valid
 //
 
@@ -335,44 +335,44 @@ bool cIfDefStack::Push(int nType, bool bBlockValid)
 {
 	cIfDef* pIfDef = new cIfDef;
 	pIfDef->m_nIfDefStackType = nType;
-	if (m_pTopOfStack)
+	if (nType == IF_DEF_STACK_IF)
 	{
-		if (nType == IF_DEF_STACK_IF)
-		{
-			// #ifdef, #ifndef
-			// any override due to nested #ifdef / #ifndef ?
-			if (m_pTopOfStack->m_bBlockValidEval == false) pIfDef->m_bBlockValidEval = false;
-			else pIfDef->m_bBlockValidEval = bBlockValid;
-			pIfDef->m_bBlockValid = bBlockValid;
-		}
-		else
-		{
-			// #else
-			if (m_pTopOfStack->m_bBlockValidEval == false) pIfDef->m_bBlockValidEval = false;
-			else pIfDef->m_bBlockValidEval = !m_pTopOfStack->m_bBlockValid;
-			pIfDef->m_bBlockValid = !m_pTopOfStack->m_bBlockValid;
-		}
-	}
-	else
-	{
+		// #ifdef or #ifndef
+		cIfDef* pIfDef = new cIfDef;
+		pIfDef->m_nIfDefStackType = nType;
 		pIfDef->m_bBlockValid = bBlockValid;
-		pIfDef->m_bBlockValidEval = bBlockValid;
+		// any override due to nested #ifdef / #ifndef / #else ?
+		if (m_pTopOfStack && (m_pTopOfStack->m_bBlockValid == false)) pIfDef->m_bBlockValid = false;
+		pIfDef->m_pNext = m_pTopOfStack;
+		m_pTopOfStack = pIfDef;
+		return true;
 	}
-	// insert new stack entry
-	pIfDef->m_pNext = m_pTopOfStack;
-	m_pTopOfStack = pIfDef;
-	return true;
+	else if (nType == IF_DEF_STACK_ELSE)
+	{
+		// last item on the stack should be either #ifdef or #ifndef
+		if (m_pTopOfStack && (m_pTopOfStack->m_nIfDefStackType == IF_DEF_STACK_IF))
+		{
+			cIfDef* pIfDef = new cIfDef;
+			pIfDef->m_nIfDefStackType = nType;
+			bool bBlockValidLevelUp = true;
+			if (m_pTopOfStack->m_pNext) bBlockValidLevelUp = m_pTopOfStack->m_pNext->m_bBlockValid;
+			if (bBlockValidLevelUp == false) pIfDef->m_bBlockValid = false;
+			else pIfDef->m_bBlockValid = !(m_pTopOfStack->m_bBlockValid);
+			// insert new stack entry
+			pIfDef->m_pNext = m_pTopOfStack;
+			m_pTopOfStack = pIfDef;
+			return true;
+		}
+		else return false; // missing #ifdef or #ifndef before #else
+	}
+	return false; // unsupported type
 }
-
-////////////////////////////////////////////////////////////////////////////////
-
-bool cIfDefStack::Push(int nType) { return Push(nType, true); }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 bool cIfDefStack::IsBlockValid(void)
 {
-	if (m_pTopOfStack) return m_pTopOfStack->m_bBlockValidEval;
+	if (m_pTopOfStack) return m_pTopOfStack->m_bBlockValid;
 	return true;
 }
 
@@ -401,10 +401,13 @@ bool cIfDefStack::Pop(void)
 			if (m_pTopOfStack)
 			{
 				pIfDef = m_pTopOfStack;
+				m_nIfDefStackType = pIfDef->m_nIfDefStackType;
 				m_pTopOfStack = m_pTopOfStack->m_pNext;
 				pIfDef->m_pNext = 0;
 				delete pIfDef;
+				if (m_nIfDefStackType != IF_DEF_STACK_IF) return false; // missing #ifdef or #ifndef before #else
 			}
+			else return false; // missing #ifdef or #ifndef before #else
 		}
 		return true;
 	}

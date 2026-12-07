@@ -1,5 +1,5 @@
 /*******************************************************************************
-* Copyright © 2026 Analog Devices, Inc.
+* Copyright (C) 2026 Analog Devices Inc.
 *******************************************************************************/
 
 #include "globals.h"
@@ -9,7 +9,7 @@
 #include <ctime>
 #include <iomanip>
 
-#define PASM_VERSION "1.2"
+#define PASM_VERSION "1.3"
 
 using namespace std;
 
@@ -17,13 +17,13 @@ using namespace std;
 
 void CommandLineHelp(void)
 {
-	std::cout << "pasm.exe <file_name>[.asm] [-m TMC8100|TMC6460] [-i] [-l] [-c] [-h]" << std::endl;
-	std::cout << "         <file_name>[.asm]: input ASCII text file" << std::endl;
-	std::cout << "      [-m TMC8100|TMC6460]: machine type - either TMC8100 (default) or TMC6460" << std::endl;
-	std::cout << "                      [-i]: generate intermediate / pre-processor output file" << std::endl;
-	std::cout << "                      [-l]: generate log file" << std::endl;
-	std::cout << "                      [-c]: generate C code file" << std::endl;
-	std::cout << "                      [-h]: help" << std::endl;
+	std::cout << "pasm.exe <file_name>[.asm] [-m TMC8100|TMC6460|TMC6461] [-i] [-l] [-c] [-h]" << std::endl;
+	std::cout << "            <file_name>[.asm]: input ASCII text file" << std::endl;
+	std::cout << " [-m TMC8100|TMC6460|TMC6461]: machine type - either TMC8100 (default), TMC6460 or TMC6461" << std::endl;
+	std::cout << "                         [-i]: generate intermediate / pre-processor output file" << std::endl;
+	std::cout << "                         [-l]: generate log file" << std::endl;
+	std::cout << "                         [-c]: generate C code file" << std::endl;
+	std::cout << "                         [-h]: help" << std::endl;
 	std::cout << "output files:" << std::endl;
 	std::cout << "  <file_name>.hex: intel hex format file" << std::endl;
 	std::cout << "  <file_name>.i (requires -i): intermediate file - merged input files with all pre-processor commands #.. removed" << std::endl;
@@ -170,7 +170,7 @@ void PreProcessString(cSourceCodeLineList& codeList, cDefineList& defineList, cS
 			else if (sString == "else")
 			{
 				if (ifDefStack.GetLastIfDef() != IF_DEF_STACK_IF) { std::cerr << "\"" << sFileName << "\" Error in line " << nLine << ": unexpected #else." << std::endl; nErrorCount++; }
-				else ifDefStack.Push(IF_DEF_STACK_ELSE);
+				else ifDefStack.Push(IF_DEF_STACK_ELSE, !bCodeLineValid);
 			}
 			else if (sString == "endif")
 			{
@@ -252,8 +252,9 @@ int main(int argc, char** argv)
 			if (nArgument < (argc - 1))
 			{
 				cString sArg(argv[nArgument]);
-				if (sArg.CompareNoCase("TMC8100")) instructionList.SetMachine(MACHINE_TMC8100, "TMC8100");
-				else if (sArg.CompareNoCase("TMC6460")) instructionList.SetMachine(MACHINE_TMC6460, "TMC6460");
+				if (sArg.CompareNoCase("TMC8100") || sArg.CompareNoCase("TM02")) instructionList.SetMachine(MACHINE_TMC8100, "TMC8100");
+				else if (sArg.CompareNoCase("TMC6460") || sArg.CompareNoCase("TM10")) instructionList.SetMachine(MACHINE_TMC6460, "TMC6460");
+				else if (sArg.CompareNoCase("TMC6461") || sArg.CompareNoCase("TM20")) instructionList.SetMachine(MACHINE_TMC6461, "TMC6461");
 				else
 				{
 					std::cerr << "Error: Unknown machine type \"" << argv[nArgument] << "\"" << std::endl;
@@ -775,7 +776,7 @@ int main(int argc, char** argv)
 					nWords++;
 				}
 			}
-			else if (instructionList.GetMachineName() == "TMC6460")
+			else if (instructionList.GetMachineName() == "TMC6460" || instructionList.GetMachineName() == "TMC6461")
 			{
 				while (nWords < 2048)
 				{
@@ -815,7 +816,7 @@ int main(int argc, char** argv)
 					nWords++;
 				}
 			}
-			else if (instructionList.GetMachineName() == "TMC6460")
+			else if (instructionList.GetMachineName() == "TMC6460" || instructionList.GetMachineName() == "TMC6461")
 			{
 				while (nWords < 2048)
 				{
@@ -829,6 +830,210 @@ int main(int argc, char** argv)
 		else
 		{
 			cout << "Error: could not open output bin file bootloader.bin." << endl;
+		}
+	}
+
+	if (bGenerateROMFiles)
+	{
+		// vhdl file - generated with "-rom" option
+		ofstream vhdlFile;
+		vhdlFile.open("bootloader.vhd");
+		if (vhdlFile.is_open())
+		{
+			char sTime[255];
+			time_t currentTime = time(NULL);
+			ctime_s(sTime, 255, &currentTime);
+			vhdlFile << "---------------------------------------------------------------------------------------" << endl;
+			vhdlFile << "-- Copyright (C) 2026 Analog Devices Inc." << endl;
+			vhdlFile << "---------------------------------------------------------------------------------------" << endl;
+			vhdlFile << "-- This file has been generated automatically on " << sTime;
+			vhdlFile << "-- Generator: pasm.exe (build: " << __DATE__ << " " << __TIME__ << ")" << endl;
+			vhdlFile << "---------------------------------------------------------------------------------------" << endl;
+			vhdlFile << "" << endl;
+			vhdlFile << "-- source file: \"" << sFileName << endl;
+			instructionList.ResetInstrList();
+			codeList.ResetGetNextLine();
+			int nLine = 1, nAddress, nCode, nParameterCount, nParameter[3];
+			cString sFileLine, sLine, sCmd, sCmdAddOn;
+			bool bInstruction = false;
+			while (codeList.GetNextLine(sLine, nLine, bFileName, bInstruction))
+			{
+				if (bFileName)
+				{
+					vhdlFile << "-- <<<< file: \"" << sLine << "\" >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>" << std::endl;
+				}
+				else if (bInstruction)
+				{
+					sLine.ReduceSpaces();
+					sFileLine = "-- " + cString(nLine, 10, 4) + ": ";
+					if (instructionList.GetNextInstr(nLine, nAddress, nCode, sCmd, sCmdAddOn, nParameterCount, nParameter))
+					{
+						sFileLine += "@0x" + cString(nAddress, 16, 4) + " 0x" + cString(nCode, 16, 4) + " " + sCmd + " ";
+						if (sCmdAddOn.Length()) sFileLine += sCmdAddOn + " ";
+						if (nParameterCount > 0) sFileLine += cString(nParameter[0], 10, 0);
+						if (nParameterCount > 1) sFileLine += ", " + cString(nParameter[1], 10, 0);
+						if (nParameterCount > 2) sFileLine += ", " + cString(nParameter[2], 10, 0);
+					}
+					sFileLine.Width(50, true);
+					vhdlFile << sFileLine << sLine << endl;
+				}
+			}
+			vhdlFile << "" << endl;
+			vhdlFile << "library ieee;" << endl;
+			vhdlFile << "use ieee.std_logic_1164.all;" << endl;
+			vhdlFile << "use ieee.numeric_std.all;\n" << endl;
+			vhdlFile << "entity bootloader is" << endl;
+			vhdlFile << "port (" << endl;
+			vhdlFile << "    CLK     : in std_logic;" << endl;
+			vhdlFile << "    nRST    : in std_logic;" << endl;
+			vhdlFile << "    DOUT    : out std_logic_vector(15 downto 0);" << endl;
+			vhdlFile << "    ADDR    : in std_logic_vector(10 downto 0)" << endl;
+			vhdlFile << ");" << endl;
+			vhdlFile << "end entity bootloader;\n" << endl;
+			vhdlFile << "architecture RTL of bootloader is" << endl;
+			vhdlFile << "    type bootloader_type is array(0 to 2047) of std_logic_vector(15 downto 0);" << endl;
+			vhdlFile << "    signal rom_data : bootloader_type;\n" << endl;
+			vhdlFile << "begin" << endl;
+			vhdlFile << "    -- initialize memory" << endl << "    ";
+			instructionList.ResetInstrList();
+			int nCounter = 0;
+			while (instructionList.GetNextInstr(nAddress, nCode))
+			{
+				vhdlFile << "rom_data(" << dec << nAddress << ") <= x\"" << cString(nCode, 16, 4) << "\"; ";
+				if (nCounter % 8 == 7)	vhdlFile << endl << "    ";
+				nCounter++;
+			}
+			vhdlFile << endl << "    -- fill unused memory with zeros" << endl << "    ";
+			if (nCounter == 0) nAddress = 0;	// file does not contain any instructions
+			else { nCounter = 0; nAddress++; }
+			if (instructionList.GetMachineName() == "TMC8100")
+			{
+				while (nAddress < 1024)
+				{
+					vhdlFile << "rom_data(" << dec << nAddress << ") <= x\"0000\"; ";
+					if (nCounter % 8 == 7) vhdlFile << endl << "    ";
+					nCounter++; nAddress++;
+				}
+			}
+			else if (instructionList.GetMachineName() == "TMC6460" || instructionList.GetMachineName() == "TMC6461")
+			{
+				while (nAddress < 2048)
+				{
+					vhdlFile << "rom_data(" << dec << nAddress << ") <= x\"0000\"; ";
+					if (nCounter % 8 == 7) vhdlFile << endl << "    ";
+					nCounter++; nAddress++;
+				}
+			}
+			vhdlFile << "\n    -- instruction fetch / memory read access" << endl;
+			vhdlFile << "    process (CLK, nRST)" << endl;
+			vhdlFile << "    begin" << endl;
+			vhdlFile << "        if nRST = '0' then" << endl;
+			vhdlFile << "            DOUT <= x\"0000\";" << endl;
+			vhdlFile << "        elsif Rising_edge(CLK) then" << endl;
+			vhdlFile << "            DOUT <= rom_data(to_integer(unsigned(ADDR)));" << endl;
+			vhdlFile << "        end if;" << endl;
+			vhdlFile << "    end process;" << endl;
+			vhdlFile << "end architecture RTL;\n" << endl;
+			vhdlFile.close();
+			cout << "Info: vhdl file \"bootloader.vhd\" generated." << endl;
+		}
+		else
+		{
+			cout << "Error: could not open output VHDL file bootloader.vhd." << endl;
+		}
+	}
+
+	if (bGenerateROMFiles)
+	{
+		// System Verilog file - generated with "-rom" option
+		ofstream svFile;
+		svFile.open("bootloader.sv");
+		if (svFile.is_open())
+		{
+			char sTime[255];
+			time_t currentTime = time(NULL);
+			ctime_s(sTime, 255, &currentTime);
+			svFile << "//-------------------------------------------------------------------------------------" << endl;
+			svFile << "// Copyright (C) 2026 Analog Devices Inc." << endl;
+			svFile << "//-------------------------------------------------------------------------------------" << endl;
+			svFile << "// This file has been generated automatically on " << sTime;
+			svFile << "// Generator: pasm.exe (build: " << __DATE__ << " " << __TIME__ << ")" << endl;
+			svFile << "//-------------------------------------------------------------------------------------" << endl;
+			svFile << "" << endl;
+			svFile << "// source file: \"" << sFileName << endl;
+			instructionList.ResetInstrList();
+			codeList.ResetGetNextLine();
+			int nLine = 1, nAddress, nCode, nParameterCount, nParameter[3];
+			cString sFileLine, sLine, sCmd, sCmdAddOn;
+			bool bInstruction = false;
+			while (codeList.GetNextLine(sLine, nLine, bFileName, bInstruction))
+			{
+				if (bFileName)
+				{
+					svFile << "// <<<< file: \"" << sLine << "\" >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>" << std::endl;
+				}
+				else if (bInstruction)
+				{
+					sLine.ReduceSpaces();
+					sFileLine = "// " + cString(nLine, 10, 4) + ": ";
+					if (instructionList.GetNextInstr(nLine, nAddress, nCode, sCmd, sCmdAddOn, nParameterCount, nParameter))
+					{
+						sFileLine += "@0x" + cString(nAddress, 16, 4) + " 0x" + cString(nCode, 16, 4) + " " + sCmd + " ";
+						if (sCmdAddOn.Length()) sFileLine += sCmdAddOn + " ";
+						if (nParameterCount > 0) sFileLine += cString(nParameter[0], 10, 0);
+						if (nParameterCount > 1) sFileLine += ", " + cString(nParameter[1], 10, 0);
+						if (nParameterCount > 2) sFileLine += ", " + cString(nParameter[2], 10, 0);
+					}
+					sFileLine.Width(50, true);
+					svFile << sFileLine << sLine << endl;
+				}
+			}
+			svFile << "module bootloader(" << endl;
+			svFile << "    input  logic       clk  ," << endl;
+			svFile << "    input  logic       rst_n," << endl;
+			svFile << "    output logic[15:0] dout ," << endl;
+			svFile << "    input  logic[10:0] addr" << endl;
+			svFile << ");" << endl;
+			svFile << "    logic[15:0] rom_data;" << endl;
+			svFile << "    always_comb begin" << endl;
+			svFile << "        case (addr)" << endl;
+			instructionList.ResetInstrList();
+			nAddress = 0;
+			while (instructionList.GetNextInstr(nAddress, nCode))
+			{
+				svFile << "            11'd" << dec << nAddress << ": rom_data = 16'h" << cString(nCode, 16, 4) << ";" << endl;
+				nAddress++;
+			}
+			if (instructionList.GetMachineName() == "TMC8100")
+			{
+				while (nAddress < 1024)
+				{
+					svFile << "            11'd" << dec << nAddress << ": rom_data = 16'h0000;" << endl;
+					nAddress++;
+				}
+			}
+			else if (instructionList.GetMachineName() == "TMC6460" || instructionList.GetMachineName() == "TMC6461")
+			{
+				while (nAddress < 2048)
+				{
+					svFile << "            11'd" << dec << nAddress << ": rom_data = 16'h0000;" << endl;
+					nAddress++;
+				}
+			}
+			svFile << "            default: rom_data = 16'h0000;" << endl;
+			svFile << "        endcase" << endl;
+			svFile << "    end" << endl;
+			svFile << "    always_ff @(posedge clk or negedge rst_n) begin" << endl;
+			svFile << "        if (!rst_n) dout <= 16'h0000;" << endl;
+			svFile << "        else        dout <= rom_data;" << endl;
+			svFile << "    end" << endl;
+			svFile << "endmodule" << endl;
+			svFile.close();
+			cout << "Info: SystemVerilog file \"bootloader.sv\" generated." << endl;
+		}
+		else
+		{
+			cout << "Error: could not open output SystemVerilog file bootloader.sv." << endl;
 		}
 	}
 	return 0;

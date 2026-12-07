@@ -8,7 +8,7 @@ From this input file the assembler generates the output file in hex file format 
 The assembler supports a number of flags / options:  
 
 ```
-pasm.exe <file_name>[.asm] [-m|M TMC8100|TMC6460] [-i] [-l] [-c] [-h]
+pasm.exe <file_name>[.asm] [-m TMC8100|TMC6460] [-i] [-l] [-c] [-h]
 
 input arguments:
   <file_name>[.asm]: input ASCII text file
@@ -136,12 +136,13 @@ Jump backs (as shown above) where the label is initialized before it is used ins
             "command": "C:\\msys64\\ucrt64\\bin\\g++.exe",
             "args": [
                 "-fdiagnostics-color=always",
+				"-static",
                 "-g",
-                "${workspaceFolder}\\globals.cpp",
-                "${workspaceFolder}\\identifiers.cpp",
-                "${workspaceFolder}\\instructions.cpp",
-                "${workspaceFolder}\\stack.cpp",
-                "${workspaceFolder}\\pasm.cpp",
+                "${fileDirname}\\globals.cpp",
+                "${fileDirname}\\identifiers.cpp",
+                "${fileDirname}\\instructions.cpp",
+                "${fileDirname}\\stack.cpp",
+                "${fileDirname}\\pasm.cpp",
                 "-o",
                 "${fileDirname}\\${fileBasenameNoExtension}.exe"
             ],
