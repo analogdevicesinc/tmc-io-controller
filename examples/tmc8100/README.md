@@ -10,3 +10,7 @@ and an encoder supporting the particular protocol. All code examples are availab
 For some of the examples app notes are available [TMC8100 with Application Notes](https://www.analog.com/en/products/tmc8100.html)
 
 These program examples are intended as a starting point for supporting encoders with the particular bus protocols and maybe modified to support additional commands, different datagram length, optional CRC checksum, binary / gray coding etc. 
+
+For the [Landungsbruecke](https://www.analog.com/en/resources/evaluation-hardware-and-software/evaluation-boards-kits/landungsbruecke.html) used with the TMC8100-EVAL (both are part of the TMC8100-EVAL-KIT)
+at least firmware version 3.10.3 (latest version [here](https://github.com/analogdevicesinc/TMC-EvalSystem/releases)) should be installed for proper support of the TMC8100-EVAL and the python script examples. 
+The firmware of the Landungsbruecke maybe updated using the [TMCL-IDE](https://www.analog.com/en/resources/evaluation-hardware-and-software/motor-motion-control-software/tmcl-ide.html#latest).
