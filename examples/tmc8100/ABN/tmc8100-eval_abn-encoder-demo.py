@@ -25,7 +25,11 @@ def open_port(index):
 def GetVersion():
     ser.write(b"\x01\x88\x00\x00\x00\x00\x00\x00\x89")
     reply = ser.read(9)
-    print(f"LB version string: {reply[1:8]}")
+    print(f"LB version string: {reply[1:8]}")    
+    ser.write(b"\x01\x88\x05\x00\x00\x00\x00\x00\x8E")
+    reply = ser.read(9)
+    version = reply[6]*256 + reply[7]
+    print(f"LB version: {version}")
     
 def SpiReadCommand(spi_data):
     # use UFDRV 1,0,<spi_data> command
