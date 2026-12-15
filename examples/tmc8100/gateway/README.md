@@ -15,7 +15,7 @@ After power-on the gateway software has to be downloaded to the TMC8100-GW PCB u
 
 The gateway software will listen for A-format(R) *CDF0* commands and initiate a BiSS-C transaction with the attached encoder accordingly.
 
-The PCB hardware includes the [TMC8100](https://www.analog.com/en/products/tmc8100.html), a USB to serial converter, an EEPROm for optional stand-alone bootstrap and 3x RS485 transceiver - 2x for the BiSS-C interface (top connector) and 1x for the A-format protocol connection (bottom connector).
+The PCB hardware includes the [TMC8100](https://www.analog.com/en/products/tmc8100.html), a USB to serial converter, an EEPROM for optional stand-alone bootstrap and 3x RS485 transceiver - 2x for the BiSS-C interface (top connector) and 1x for the A-format(R) protocol connection (bottom connector).
 
 Schematic overview:
 
